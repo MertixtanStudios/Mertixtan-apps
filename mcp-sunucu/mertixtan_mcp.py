@@ -57,7 +57,7 @@ import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SURUM = "1.0.2"
+SURUM = "1.0.3"
 VARSAYILAN_AYAR_DOSYASI = "/etc/mertixtan-mcp/ayarlar.conf"
 
 # ---------------------------------------------------------------------------
@@ -2393,7 +2393,10 @@ class Isleyici(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         if govde and self.command != "HEAD":
-            self.wfile.write(govde)
+            try:
+                self.wfile.write(govde)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
     def govde_oku(self, sinir=300 * 1024 * 1024):
         uzunluk = int(self.headers.get("Content-Length") or 0)
@@ -2652,7 +2655,10 @@ class Isleyici(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
-        self.wfile.write(govde)
+        try:
+            self.wfile.write(govde)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # tarayici yonlendirmeyi hemen izledi; sorun degil
 
     # --- OAuth: jeton ---
     def istemci_dogrula(self, p, v):
