@@ -57,7 +57,7 @@ import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SURUM = "1.0.1"
+SURUM = "1.0.2"
 VARSAYILAN_AYAR_DOSYASI = "/etc/mertixtan-mcp/ayarlar.conf"
 
 # ---------------------------------------------------------------------------
@@ -2274,6 +2274,15 @@ button{{width:100%;padding:12px;border:0;border-radius:8px;background:#d97757;co
 </div></body></html>"""
 
 
+YONLENDIRME_SAYFASI = """<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url={hedef}"><title>Claude'a donuluyor</title></head>
+<body style="font-family:system-ui;padding:24px;background:#0f1115;color:#e8e8ea">
+<h1 style="font-size:20px">Sifre dogru</h1><p>Claude'a ({donus_host}) donuluyor. Olmazsa dugmeye bas:</p>
+<p><a href="{hedef}" style="display:inline-block;padding:12px 18px;background:#d97757;color:#fff;border-radius:8px;text-decoration:none;font-weight:600">Claude'a don</a></p>
+</body></html>"""
+
+
 HATA_SAYFASI = """<!doctype html><html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Hata</title></head>
 <body style="font-family:system-ui;padding:24px"><h1>Baglanti kurulamadi</h1><p>{mesaj}</p></body></html>"""
@@ -2631,12 +2640,19 @@ class Isleyici(BaseHTTPRequestHandler):
             sorgu["state"] = temiz["state"]
         ayirac = "&" if "?" in temiz["redirect_uri"] else "?"
         hedef = temiz["redirect_uri"] + ayirac + urllib.parse.urlencode(sorgu)
-        self.send_response(302)
+        log("Claude'a yonlendiriliyor:", urllib.parse.urlparse(hedef).netloc, "state:", "var" if temiz["state"] else "YOK")
+        # 303 + sayfa: tarayici yonlendirmeyi kendisi yapmazsa sayfadaki dugme ve otomatik yenileme devreye girer.
+        h = html.escape(hedef, quote=True)
+        govde = YONLENDIRME_SAYFASI.format(hedef=h, donus_host=html.escape(urllib.parse.urlparse(hedef).netloc)).encode()
+        self.send_response(303)
         self.send_header("Location", hedef)
-        self.send_header("Content-Length", "0")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(govde)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
+        self.wfile.write(govde)
 
     # --- OAuth: jeton ---
     def istemci_dogrula(self, p, v):
