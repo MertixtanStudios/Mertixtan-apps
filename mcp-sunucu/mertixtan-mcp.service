@@ -1,0 +1,28 @@
+[Unit]
+Description=Mertixtan MCP sunucusu (Claude site araclari)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/mertixtan-mcp/mertixtan_mcp.py calistir --ayarlar /etc/mertixtan-mcp/ayarlar.conf
+Restart=on-failure
+RestartSec=3
+
+# Kisitlar: sunucu sadece asagidaki klasorlere yazabilir.
+# /opt/mertixtan (hesap servisi vb.) bu servis icin salt okunurdur.
+# Izinli kurulum betikleri (kurulum_calistir) bu kisitin disinda, ayri bir birimde calisir.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/mertixtan /var/lib/mertixtan-mcp /var/backups/mertixtan /var/backups/mertixtan-kopya /opt -/var/lib/nexora -/var/lib/nexora-mcp
+ReadOnlyPaths=-/opt/mertixtan
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

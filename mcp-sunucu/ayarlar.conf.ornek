@@ -1,0 +1,61 @@
+# Mertixtan MCP sunucusu ayarlari
+# Kurulumdan sonra yeri: /etc/mertixtan-mcp/ayarlar.conf
+# Degistirdikten sonra: systemctl restart mertixtan-mcp
+
+# Sitenin adresi (Claude'a eklerken bunun sonuna /mcp gelir)
+MCP_SITE_URL=https://mertixtanstudios.com
+
+# Canli sitenin klasoru (nginx'in root'u)
+MCP_SITE_DIR=/var/www/mertixtan
+
+# MCP'nin kendi verisi (hazirlik kopyasi, giris kayitlari, yayin kayitlari)
+MCP_DATA_DIR=/var/lib/mertixtan-mcp
+
+# Yedekler ve yedeklerin kopyasi (ikisi de web klasorunun DISINDA)
+MCP_BACKUP_DIR=/var/backups/mertixtan
+MCP_BACKUP_COPY_DIR=/var/backups/mertixtan-kopya
+MCP_KEEP_BACKUPS=15
+
+# MCP sunucusu sadece sunucunun icinden dinler; nginx disariya acar.
+# 8090 hesap servisinde, 3000 ana sitede; bu yuzden 8765.
+MCP_LISTEN_PORT=8765
+
+# Claude'un site klasorunde hic yazamayacagi, silemeyecegi ve okuyamayacagi yollar (virgulle).
+# Nokta ile baslayan her sey (.env, .well-known ...) zaten korunur.
+# Musteri verisi site klasorunde duruyorsa buraya ekle. Ornek: veri/*,uploads/*
+MCP_PROTECTED=
+
+# Canliya almadan once ve sonra ana sayfayi kontrol et (acilmazsa otomatik geri al)
+MCP_HOMEPAGE_CHECK=1
+
+# Ozel GitHub deposu (NEXORA kodu buradan cekilir).
+# Jeton dosyasi: /etc/mertixtan-mcp/github.token (sadece okuma izinli jeton). Jeton yoksa
+# sadece acik depolardan cekilebilir.
+MCP_GITHUB_REPO=MertixtanStudios/gizli-kaynak
+# Jetonsuz cekilebilen acik depolar (virgulle)
+MCP_GITHUB_PUBLIC_REPOS=MertixtanStudios/Mertixtan-apps
+
+# Claude'un salt okunur olarak gorebilecegi sunucu kodu (anahtarlar maskelenir)
+MCP_CODE_READ_DIRS=/opt/mertixtan
+
+# Claude'un calistirabilecegi kurulum betikleri.
+# Bicim: MCP_KURULUM_<ad>=depo=<depo>;dal=<dal>;klasor=<daldaki klasor>;betik=<betik>;komutlar=<virgulle izinli komutlar>
+# Bir satiri silersen ya da basina # koyarsan Claude o betigi artik calistiramaz.
+MCP_KURULUM_hesap_resend=depo=MertixtanStudios/Mertixtan-apps;dal=hesap-resend;klasor=hesap-resend;betik=kur.sh;komutlar=durum,kur,geri-al
+
+# NEXORA (mertixtanstudios.com/nexora) surum araclari. Kapatmak icin 0 yap.
+MCP_NEXORA_ENABLED=1
+MCP_NEXORA_DIR=/opt/nexora
+MCP_NEXORA_DATA_DIR=/var/lib/nexora
+MCP_NEXORA_DB=/var/lib/nexora/nexora.db
+MCP_NEXORA_SERVICE=nexora
+MCP_NEXORA_USER=nexora
+# Bos birakilirsa port nexora servisinin kendi ayarindan (Environment=PORT=...) okunur
+MCP_NEXORA_PORT=
+MCP_NEXORA_HEALTH_PATH=/api/health
+MCP_NEXORA_TEST_PATHS=/api/health
+MCP_NEXORA_PUBLIC_URL=https://mertixtanstudios.com/nexora/
+
+# Claude girisi: erisim jetonu 1 saat, yenileme 30 gun gecerli
+MCP_ACCESS_TOKEN_HOURS=1
+MCP_REFRESH_TOKEN_DAYS=30
