@@ -79,6 +79,8 @@ mkdir -p /root/mcp-kur && cd /root/mcp-kur && curl -fsSL https://codeload.github
 - **Şifreyi değiştirmek için:** `python3 /opt/mertixtan-mcp/mertixtan_mcp.py sifre-belirle --ayarlar /etc/mertixtan-mcp/ayarlar.conf`.
 - **Tamamen kaldırmak için:** `bash /opt/mertixtan-mcp/kur.sh kaldir`. nginx satırı ve servis silinir. nginx önce denenir, sorun olursa geri konur. Yedekler kalır.
 - **Durumu görmek için:** `bash /opt/mertixtan-mcp/kur.sh durum`.
+- **Sorun bulmak için:** `bash /opt/mertixtan-mcp/kur.sh tani`. Şifre ya da jeton yazdırmaz, çıktıyı Claude'a gönderebilirsin.
+- **Güncellemek için:** kurulum komutunu aynen tekrar çalıştır. Şifre, ayarlar ve jeton korunur.
 
 ## GitHub jetonunu sonradan eklemek
 

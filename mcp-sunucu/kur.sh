@@ -5,6 +5,7 @@
 #   bash kur.sh durum      calisiyor mu, adres disaridan aciliyor mu
 #   bash kur.sh kapat      MCP'yi durdurur (Claude hicbir sey yapamaz), dosyalar kalir
 #   bash kur.sh ac         tekrar baslatir
+#   bash kur.sh tani       sorun bulmak icin bilgi dokumu (sifre/jeton yazdirmaz)
 #   bash kur.sh kaldir     nginx satirini ve servisi kaldirir; yedekler ve ayarlar kalir
 #
 # Son satir her zaman SONUC=TAMAM ya da SONUC=HATA olur.
@@ -264,11 +265,39 @@ kaldir() {
   bitir TAMAM 0
 }
 
+tani() {
+  # Sorun bulmak icin: sifre, jeton ya da anahtar yazdirmaz.
+  echo "--- surum ve servis"
+  grep -m1 '^SURUM' "$UYG/mertixtan_mcp.py" 2>/dev/null
+  systemctl is-active $SERVIS; systemctl is-enabled $SERVIS 2>/dev/null
+  systemctl status $SERVIS --no-pager -n 0 2>/dev/null | sed -n '1,6p'
+  echo "--- sifre dosyasi: $( [ -f "$ETC/sifre.hash" ] && echo var || echo YOK )"
+  echo "--- ayarlar"
+  grep -E '^MCP_(SITE_URL|SITE_DIR|LISTEN_PORT)=' "$AYAR" 2>/dev/null
+  echo "--- icerden"
+  curl -s --max-time 3 "http://127.0.0.1:$PORT/mcp-saglik"; echo
+  local url; url="$(ayar_oku SITE_URL)"; url="${url:-$ADRES}"
+  echo "--- disaridan ($url)"
+  for y in /.well-known/oauth-protected-resource/mcp /.well-known/oauth-authorization-server /mcp-saglik; do
+    printf '%s -> ' "$y"; curl -s -o /dev/null -w '%{http_code} %{content_type}\n' --max-time 10 "$url$y"
+  done
+  printf 'POST /mcp -> '; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 -X POST -H 'Content-Type: application/json' -d '{}' "$url/mcp"
+  printf 'POST /mcp-auth/token -> '; curl -s --max-time 10 -X POST -d 'grant_type=x' "$url/mcp-auth/token" | head -c 120; echo
+  curl -sI --max-time 10 "$url/mcp-saglik" | grep -iE '^(server|cf-ray|cf-mitigated):' | tr -d '\r'
+  echo "--- nginx"
+  nginx -t 2>&1 | tail -1
+  grep -lsF "$INCLUDE" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf | sed 's/^/satir var: /'
+  echo "--- son kayitlar"
+  journalctl -u $SERVIS -n 25 --no-pager -o cat 2>/dev/null | sed -E 's/(mx_[a-z]_)[A-Za-z0-9_-]+/\1***/g'
+  bitir TAMAM 0
+}
+
 case "${1:-kur}" in
   kur) kur ;;
   durum) durum ;;
   kapat) kapat ;;
   ac) ac ;;
   kaldir) kaldir ;;
-  *) echo "Kullanim: bash $0 [kur|durum|kapat|ac|kaldir]"; bitir HATA 2 ;;
+  tani) tani ;;
+  *) echo "Kullanim: bash $0 [kur|durum|tani|kapat|ac|kaldir]"; bitir HATA 2 ;;
 esac

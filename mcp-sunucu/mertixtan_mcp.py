@@ -57,7 +57,7 @@ import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SURUM = "1.0.0"
+SURUM = "1.0.1"
 VARSAYILAN_AYAR_DOSYASI = "/etc/mertixtan-mcp/ayarlar.conf"
 
 # ---------------------------------------------------------------------------
@@ -2232,11 +2232,19 @@ def erisim_jetonu_gecerli(jeton):
                 and j.get("istemci") in v["istemciler"])
 
 
+def _adres_normal(u):
+    p = urllib.parse.urlparse((u or "").strip())
+    host = (p.hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return f"{p.scheme.lower()}://{host}{p.path.rstrip('/')}"
+
+
 def kaynak_uygun(kaynak):
     if not kaynak:
         return True
-    hedef = kaynak_adresi()
-    return kaynak.rstrip("/") in (hedef, AYAR["SITE_URL"])
+    k = _adres_normal(kaynak)
+    return k in (_adres_normal(kaynak_adresi()), _adres_normal(AYAR["SITE_URL"]))
 
 
 GIRIS_SAYFASI = """<!doctype html>
@@ -2453,6 +2461,8 @@ class Isleyici(BaseHTTPRequestHandler):
         yetki = self.headers.get("Authorization", "")
         jeton = yetki[7:].strip() if yetki.lower().startswith("bearer ") else ""
         if not erisim_jetonu_gecerli(jeton):
+            if jeton:
+                log("mcp: gecersiz ya da suresi dolmus jeton")
             # Govdeyi oku ki baglanti temiz kalsin
             try:
                 self.govde_oku()
@@ -2528,17 +2538,27 @@ class Isleyici(BaseHTTPRequestHandler):
         cid = p.get("client_id", "")
         with OAUTH_KILIDI:
             istemci = oauth_yukle()["istemciler"].get(cid)
-        if not istemci:
-            return "Bilinmeyen istemci. Claude'da baglantiyi yeniden baslatin.", None
         donus = p.get("redirect_uri", "")
+        if not istemci and cid and len(cid) <= 200 and donus_adresi_izinli(donus):
+            # Sunucu yeniden kurulduysa ya da oturumlar kapatildiysa Claude eski kaydi kullanmaya devam eder.
+            # Donus adresi zaten izinli listede ve sifre + PKCE gerekli; kaydi herkese acik istemci olarak yenile.
+            # Kayit ancak sifre dogru girilince saklanir (yetki_onay).
+            istemci = {"redirect_uris": [donus], "auth": "none", "ad": "Claude (yeniden kayit)",
+                       "olusturma": time.time(), "_gecici": True}
+        if not istemci:
+            log("yetki reddedildi: bilinmeyen istemci")
+            return "Bilinmeyen istemci. Claude'da baglayiciyi silip yeniden ekleyin.", None
         if not donus or not donus_kayitli_mi(istemci, donus) or not donus_adresi_izinli(donus):
+            log("yetki reddedildi: donus adresi", donus[:120])
             return "Donus adresi kayitli degil.", None
         if p.get("response_type") != "code":
             return "Desteklenmeyen response_type.", None
         if not p.get("code_challenge") or p.get("code_challenge_method") != "S256":
+            log("yetki reddedildi: PKCE yok")
             return "PKCE (S256) gerekli.", None
         if not kaynak_uygun(p.get("resource")):
-            return "Bu baglanti baska bir sunucu icin.", None
+            log("yetki reddedildi: kaynak uyusmuyor:", str(p.get("resource"))[:120], "beklenen:", kaynak_adresi())
+            return "Bu baglanti baska bir sunucu icin (adres farkli). Claude'a eklenen adres: " + kaynak_adresi(), None
         temiz = {k: p.get(k, "") for k in ("client_id", "redirect_uri", "response_type", "code_challenge",
                                              "code_challenge_method", "state", "scope", "resource")}
         return None, (istemci, temiz)
@@ -2546,7 +2566,7 @@ class Isleyici(BaseHTTPRequestHandler):
     def sayfa(self, kod, govde):
         self.gonder(kod, govde, tur="text/html", basliklar={
             "X-Frame-Options": "DENY",
-            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'",
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
             "Referrer-Policy": "no-referrer",
         })
 
@@ -2599,6 +2619,12 @@ class Isleyici(BaseHTTPRequestHandler):
                 "kaynak": temiz["resource"],
                 "bitis": simdi + 600,
             }
+        if istemci.pop("_gecici", False):
+            with OAUTH_KILIDI:
+                v = oauth_yukle()
+                v["istemciler"].setdefault(temiz["client_id"], istemci)
+                oauth_kaydet(v)
+            log("eski Claude kaydi yeniden tanimlandi")
         log("giris onaylandi, istemci:", istemci.get("ad") or temiz["client_id"][:12])
         sorgu = {"code": kod}
         if temiz["state"]:
@@ -2642,6 +2668,7 @@ class Isleyici(BaseHTTPRequestHandler):
             p = dict(urllib.parse.parse_qsl(govde))
 
         def hata(kod, ad, aciklama=""):
+            log("jeton reddedildi:", ad, aciklama, "grant:", p.get("grant_type"))
             return self.gonder(kod, {"error": ad, "error_description": aciklama})
 
         with OAUTH_KILIDI:
@@ -2663,6 +2690,7 @@ class Isleyici(BaseHTTPRequestHandler):
                     return hata(400, "invalid_target", "Kaynak uyusmuyor")
                 yanit = jeton_uret(v, cid, bilgi["kapsam"], bilgi["kaynak"])
                 oauth_kaydet(v)
+                log("jeton verildi: Claude baglandi")
                 return self.gonder(200, yanit)
             if tur_ == "refresh_token":
                 anahtar = ozet(p.get("refresh_token", ""))
