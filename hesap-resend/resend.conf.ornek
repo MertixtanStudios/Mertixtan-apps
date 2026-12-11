@@ -1,0 +1,19 @@
+# /etc/mertixtan/resend.conf  (sahibi root:mertixtan, izin 640)
+# Bu dosyayı sunucuda anahtar-ekle.sh oluşturur. Elle düzenlersen anahtarı sohbete/kimseye yazma.
+RESEND_API_KEY=re_BURAYA_SUNUCUDA_YAZILIR
+MAIL_FROM=MertixtanStudios <noreply@mertixtanstudios.com>
+SITE_URL=https://mertixtanstudios.com
+KOD_DB=/var/lib/mertixtan-posta/kodlar.db
+
+# Doluysa SADECE bu adreslere mail gider. Canlı denemeyi bitirince boşalt.
+TEST_ALICI=
+
+# Sınırlar (istersen değiştir)
+KOD_GECERLILIK_DK=10
+KOD_MAX_DENEME=5
+ADRES_BEKLEME_SN=60
+ADRES_15DK_SINIR=3
+ADRES_GUN_SINIR=8
+IP_SAAT_SINIR=10
+GENEL_SAAT_SINIR=60
+GENEL_GUN_SINIR=90
